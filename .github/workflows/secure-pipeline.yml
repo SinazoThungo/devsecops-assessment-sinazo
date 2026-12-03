@@ -82,3 +82,42 @@ jobs:
           name: sast-report
           path: reports/sast.json
           retention-days: 7
+
+#3. SCA Scan
+  sca-scan:
+    name: SCA - Trivy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run Trivy dependency scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.70.0'
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln'
+          vuln-type: 'library'
+          format: 'json'
+          output: 'reports/dependencies.json'
+          ignore-unfixed: false
+          exit-code: '1'
+          cache: true
+        env:
+          TRIVY_LIST_ALL_PKGS: 'true'
+
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-report
+          path: reports/dependencies.json
+          retention-days: 7
+          if-no-files-found: error
