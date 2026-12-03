@@ -66,6 +66,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Create reports directory
+        run: mkdir -p reports
+
       - name: Run Semgrep SAST scan
         run: |
           semgrep scan \
@@ -75,6 +78,10 @@ jobs:
             --json \
             --output=reports/sast.json \
             .
+
+      - name: Evaluate SAST findings
+        run: python3 security/evaluate.py --scanner semgrep
+
       - name: Upload SAST report
         if: always()
         uses: actions/upload-artifact@v4
@@ -82,6 +89,8 @@ jobs:
           name: sast-report
           path: reports/sast.json
           retention-days: 7
+          if-no-files-found: error
+
 
 #3. SCA Scan
   sca-scan:
@@ -100,7 +109,6 @@ jobs:
       - name: Run Trivy dependency scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          version: 'v0.70.0'
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'vuln'
@@ -108,10 +116,14 @@ jobs:
           format: 'json'
           output: 'reports/dependencies.json'
           ignore-unfixed: false
-          exit-code: '1'
+          severity: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
+          exit-code: '0'
           cache: true
         env:
           TRIVY_LIST_ALL_PKGS: 'true'
+
+      - name: Evaluate SCA findings
+        run: python3 security/evaluate.py --scanner trivy
 
       - name: Upload dependency report
         if: always()
