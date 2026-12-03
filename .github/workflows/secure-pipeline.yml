@@ -135,34 +135,34 @@ jobs:
           if-no-files-found: error
 
 # Security Gate
-security-gate:
-    name: Security Gate
-    runs-on: ubuntu-latest
+  security-gate:
+      name: Security Gate
+      runs-on: ubuntu-latest
 
-    needs:
-      - secrets-scan
-      - sast-scan
-      - sca-scan
+      needs:
+        - secrets-scan
+        - sast-scan
+        - sca-scan
 
-    if: always()
+      if: always()
 
-    steps:
-      - name: Evaluate security results
-        env:
-          SECRETS_RESULT: ${{ needs.secrets-scan.result }}
-          SAST_RESULT: ${{ needs.sast-scan.result }}
-          SCA_RESULT: ${{ needs.sca-scan.result }}
-        run: |
-          echo "Secrets Scan: $SECRETS_RESULT"
-          echo "SAST Scan: $SAST_RESULT"
-          echo "SCA Scan: $SCA_RESULT"
+      steps:
+        - name: Evaluate security results
+          env:
+            SECRETS_RESULT: ${{ needs.secrets-scan.result }}
+            SAST_RESULT: ${{ needs.sast-scan.result }}
+            SCA_RESULT: ${{ needs.sca-scan.result }}
+          run: |
+            echo "Secrets Scan: $SECRETS_RESULT"
+            echo "SAST Scan: $SAST_RESULT"
+            echo "SCA Scan: $SCA_RESULT"
 
-          if [ "$SECRETS_RESULT" != "success" ] || \
-             [ "$SAST_RESULT" != "success" ] || \
-             [ "$SCA_RESULT" != "success" ]; then
-            echo "SECURITY GATE: FAIL"
-            exit 1
-          fi
+            if [ "$SECRETS_RESULT" != "success" ] || \
+              [ "$SAST_RESULT" != "success" ] || \
+              [ "$SCA_RESULT" != "success" ]; then
+              echo "SECURITY GATE: FAIL"
+              exit 1
+            fi
 
-          echo "SECURITY GATE: PASS"
-          exit 0
+            echo "SECURITY GATE: PASS"
+            exit 0
