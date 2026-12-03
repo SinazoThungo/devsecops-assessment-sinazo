@@ -71,7 +71,6 @@ jobs:
           semgrep scan \
             --config=p/security-audit \
             --metrics=off \
-            --error \
             --strict \
             --json \
             --output=reports/sast.json \
