@@ -76,6 +76,7 @@ jobs:
             --metrics=off \
             --strict \
             --json \
+            --verbose \
             --output=reports/sast.json \
             .
 
