@@ -50,3 +50,36 @@ jobs:
           name: secrets-report
           path: reports/secrets.json
           retention-days: 7
+
+
+# 2. SAST Scanning using semgrep
+  sast-scan:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+
+    container:
+      image: semgrep/semgrep:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run Semgrep SAST scan
+        run: |
+          semgrep scan \
+            --config=p/security-audit \
+            --metrics=off \
+            --error \
+            --strict \
+            --json \
+            --output=reports/sast.json \
+            .
+      - name: Upload SAST report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-report
+          path: reports/sast.json
+          retention-days: 7
