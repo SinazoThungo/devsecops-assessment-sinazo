@@ -80,7 +80,7 @@ jobs:
             .
 
       - name: Evaluate SAST findings
-        run: python3 security/evaluate.py --scanner semgrep
+        run: python3 scripts/security-automation/findings-handler.py --scanner semgrep
 
       - name: Upload SAST report
         if: always()
@@ -123,7 +123,7 @@ jobs:
           TRIVY_LIST_ALL_PKGS: 'true'
 
       - name: Evaluate SCA findings
-        run: python3 security/evaluate.py --scanner trivy
+        run: python3 scripts/security-automation/findings-handler.py --scanner trivy
 
       - name: Upload dependency report
         if: always()
