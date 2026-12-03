@@ -41,7 +41,7 @@ jobs:
           gitleaks version
 
       - name: Run historical secrets scan
-        run: python3 security/secrets/gitleaks-scan.py --mode history
+        run: python3 scripts/security-automation/gitleak-scan.py
 
       - name: Upload secrets report
         if: always()
