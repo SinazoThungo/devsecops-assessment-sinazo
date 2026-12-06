@@ -233,3 +233,27 @@ jobs:
             exit 0
 
 
+#--------------------------------
+# IaC Security
+##--------------------------------
+  authenticate:
+    name: Authenticate to AWS
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/master'
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: GitHubActionsOIDCTest
+          role-duration-seconds: 900
+
+      - name: Verify AWS authentication
+        run: aws sts get-caller-identity
