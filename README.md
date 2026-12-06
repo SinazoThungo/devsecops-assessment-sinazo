@@ -289,6 +289,8 @@ Docker Compose provides additional security restrictions through the following c
 The proposed CI/CD implementation builds and scans both images images within the same GitHub Actions job. This ensures Trivy can access the locally built images without requiring an external container registry. Scans are restricted to the local Docker image store. Vulnerability reports are generated in JSON format for automated evaluation and retained as pipeline artifacts.
 
 #### ***Important To Note***
+- The scanner is at the image-level instead of container-level to catch vulnerabilities on the backed image before the containers are instantiated.
+- This serves the purpose of scanning vulnerabilities as the containers are not deployed/hosted at a different platform but just locally in the GitHub Runner for the purpose of this assessment.
 - The image scanner uses `trivy` and reports only on `CRITICAL` and `HIGH` findings, and if any is picked up it fails the pipeline stage. 
 - This implementation is due to time constraints. Instead of passing the image/container scanning reports through the `findings-handler` function as per the request in `Block 2`,
 - This section uses the `CRITICAL` and `HIGH` findings to decide on the success/failure of the stage.
