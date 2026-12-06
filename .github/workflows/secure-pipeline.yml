@@ -258,3 +258,39 @@ jobs:
       - name: Verify AWS authentication
         run: aws sts get-caller-identity
 
+# CFN Policy Validation
+  policy-validation:
+    name: CloudFormation Policy Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install CloudFormation Guard
+        run: |
+          cargo install cfn-guard --version 3.1.2 --locked
+          cfn-guard --version
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Validate CloudFormation policies
+        run: |
+          cfn-guard validate \
+            --data infrastructure/cloudformation.yml \
+            --rules scripts/security-automation/cloudformation.guard \
+            --output-format json \
+            --show-summary none \
+            > reports/policy-validation.json
+
+      - name: Upload policy validation report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: policy-validation-report
+          path: reports/policy-validation.json
+          retention-days: 7
+          if-no-files-found: error
