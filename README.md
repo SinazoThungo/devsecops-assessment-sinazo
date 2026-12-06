@@ -265,3 +265,30 @@ Containerizing the frontend and backend applications following security best pra
 | Restricted build context | Use an allowlist-based `.dockerignore` to exclude unnecessary files, Git history, security reports and selected potentially sensitive files from the build context. |
 | Dependency management | Use Maven for Java dependencies, `npm ci` for lock-file-based JavaScript dependency installation, and explicit version pinning for the `serve` runtime web server. |
 | Container vulnerability scanning | Use Trivy to identify known vulnerabilities in supported operating system packages and application dependencies within both runtime images. |
+
+
+#### Runtime Security Controls
+
+Docker Compose provides additional security restrictions through the following configurations:
+
+| Security control | Configuration | Purpose |
+|---|---|---|
+| Non-root execution | `user: "65532:65532"` | Enforce a restricted runtime identity. |
+| Read-only filesystem | `read_only: true` | Prevent modification of the container root filesystem. |
+| Capability restrictions | `cap_drop: [ALL]` | Remove Linux capabilities. |
+| Privilege escalation prevention | `no-new-privileges:true` | Prevent processes from acquiring additional privileges through execution. |
+| Privileged mode restriction | `privileged: false` | Prevent privileged container execution. |
+| Temporary storage restrictions | `tmpfs`, `nosuid`, `nodev`, `noexec` where applicable | Provide controlled writable storage. |
+| Resource restrictions | CPU, memory and PID limits | Reduce the risk of resource exhaustion. |
+| Network exposure | Localhost port binding (`127.0.0.1`) | Restrict published application ports to the local host. |
+| Database hardening | `SPRING_H2_CONSOLE_ENABLED: "false"` | Disable unnecessary H2 database administration access. |
+
+
+#### Automated Security Assessment
+
+The proposed CI/CD implementation builds and scans both images images within the same GitHub Actions job. This ensures Trivy can access the locally built images without requiring an external container registry. Scans are restricted to the local Docker image store. Vulnerability reports are generated in JSON format for automated evaluation and retained as pipeline artifacts.
+
+#### ***Important To Note***
+- The image scanner uses `trivy` and reports only on `CRITICAL` and `HIGH` findings, and if any is picked up it fails the pipeline stage. 
+- This implementation is due to time constraints. Instead of passing the image/container scanning reports through the `findings-handler` function as per the request in `Block 2`,
+- This section uses the `CRITICAL` and `HIGH` findings to decide on the success/failure of the stage.
