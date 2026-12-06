@@ -237,27 +237,6 @@ jobs:
 # IaC Security
 ##--------------------------------
 
-# OIDC Auth
-  authenticate:
-    name: Authenticate to AWS
-    runs-on: ubuntu-latest
-
-    permissions:
-      id-token: write
-      contents: read
-
-    steps:
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.2
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: GitHubActionsOIDCTest
-          role-duration-seconds: 900
-
-      - name: Verify AWS authentication
-        run: aws sts get-caller-identity
-
 # CFN Policy Validation
   policy-validation:
     name: CloudFormation Policy Validation
@@ -294,3 +273,62 @@ jobs:
           path: reports/policy-validation.json
           retention-days: 7
           if-no-files-found: error
+
+# IaC (CFN) Scanning
+    iac-scan:
+    name: IaC Security Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Scan CloudFormation template
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: 'config'
+          scan-ref: 'infrastructure/main.yml'
+          format: 'json'
+          output: 'reports/iac-scan.json'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
+
+      - name: Upload IaC scan report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: iac-scan-report
+          path: reports/iac-scan.json
+          retention-days: 7
+          if-no-files-found: error
+
+  
+  # OIDC Auth - For deployment 
+  authenticate:
+    name: Authenticate to AWS
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: GitHubActionsOIDCTest
+          role-duration-seconds: 900
+
+      - name: Verify AWS authentication
+        run: aws sts get-caller-identity
