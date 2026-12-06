@@ -159,9 +159,21 @@ jobs:
             scan-type: 'image'
             image-ref: 'country-backend:1.0.0'
             scanners: 'vuln'
-            vuln-type: 'os,library'
             format: 'json'
             output: 'reports/backend-image.json'
+            exit-code: '0'
+            ignore-unfixed: false
+          env:
+            TRIVY_IMAGE_SRC: docker
+
+        - name: Scan frontend image
+          uses: aquasecurity/trivy-action@v0.36.0
+          with:
+            scan-type: 'image'
+            image-ref: 'country-frontend:1.0.0'
+            scanners: 'vuln'
+            format: 'json'
+            output: 'reports/frontend-image.json'
             exit-code: '0'
             ignore-unfixed: false
           env:
