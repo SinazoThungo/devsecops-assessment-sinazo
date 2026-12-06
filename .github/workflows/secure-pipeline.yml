@@ -296,7 +296,7 @@ jobs:
         with:
           version: 'v0.77.0'
           scan-type: 'config'
-          scan-ref: 'infrastructure/main.yml'
+          scan-ref: 'infrastructure/cloudformation.yml'
           format: 'json'
           output: 'reports/iac-scan.json'
           severity: 'HIGH,CRITICAL'
