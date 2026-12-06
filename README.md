@@ -245,3 +245,23 @@ for the Security gate to decide on the overall pipeline performance.
 
 
 The consolidated security gate evaluates the result for each required scanning job. It passes only when all required jobs return `success`; failed, skipped or cancelled required jobs are not accepted. The gate receives job statuses, not individual severity counts.
+
+
+---
+---
+### 3. Container Security
+
+#### Objective
+
+Containerizing the frontend and backend applications following security best practices, reducing the container attack surface, restricting runtime privileges and integrating vulnerability assessments into the CI/CD pipeline.
+
+
+| Security control | Implementation and rationale |
+|---|---|
+| Multi-stage builds | Separate build and runtime environments to exclude unnecessary build tools, source files and development dependencies from the final images. |
+| Minimal base images | Use Distroless Java 17 for the backend and Node.js 22 Alpine for the frontend to reduce unnecessary packages and the attack surface. NB: The frontend image requires shell, distroless failed the containerization. |
+| Non-root execution | Explicitly configure UID and GID `65532` to restrict runtime privileges. |
+| File ownership and permissions | Configure root-owned application artifacts and read-only permissions on the backend JAR to restrict modification by application processes. |
+| Restricted build context | Use an allowlist-based `.dockerignore` to exclude unnecessary files, Git history, security reports and selected potentially sensitive files from the build context. |
+| Dependency management | Use Maven for Java dependencies, `npm ci` for lock-file-based JavaScript dependency installation, and explicit version pinning for the `serve` runtime web server. |
+| Container vulnerability scanning | Use Trivy to identify known vulnerabilities in supported operating system packages and application dependencies within both runtime images. |
