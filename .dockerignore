@@ -1,0 +1,26 @@
+# Exclude everything by default
+**
+
+# Backend build requirements
+!country-service-main/
+!country-service-main/pom.xml
+!country-service-main/src/
+!country-service-main/src/**
+
+# Frontend build requirements
+!country-flags-app-main/
+!country-flags-app-main/package.json
+!country-flags-app-main/package-lock.json
+!country-flags-app-main/public/
+!country-flags-app-main/public/**
+!country-flags-app-main/src/
+!country-flags-app-main/src/**
+!country-flags-app-main/nginx.conf
+
+# Exclude potentially sensitive files
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
