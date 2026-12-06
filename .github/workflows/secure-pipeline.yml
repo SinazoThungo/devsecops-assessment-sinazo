@@ -236,11 +236,11 @@ jobs:
 #--------------------------------
 # IaC Security
 ##--------------------------------
+
+# OIDC Auth
   authenticate:
     name: Authenticate to AWS
     runs-on: ubuntu-latest
-
-    if: github.ref == 'refs/heads/master'
 
     permissions:
       id-token: write
@@ -257,3 +257,4 @@ jobs:
 
       - name: Verify AWS authentication
         run: aws sts get-caller-identity
+
