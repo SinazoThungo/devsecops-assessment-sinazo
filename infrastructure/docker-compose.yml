@@ -1,0 +1,74 @@
+services:
+#-------------------------------------------
+# BACKEND
+#-------------------------------------------
+  backend:
+    build:
+      context: ..
+      dockerfile: application/Dockerfile
+      target: backend
+      tags:
+        - "country-backend:1.0.0"
+
+    ports:
+      - "127.0.0.1:8081:8081"
+
+    # Runtime security
+    user: "65532:65532"
+    privileged: false
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+
+    # Resource restrictions
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+
+    environment:
+      SPRING_H2_CONSOLE_ENABLED: "false"
+
+
+#-------------------------------------------
+# FRONTEND
+#-------------------------------------------
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: application/Dockerfile
+      target: frontend
+      tags:
+        - "country-frontend:1.0.0"
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      - backend
+
+    # Runtime security
+    user: "65532:65532"
+    privileged: false
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+
+    # Resource restrictions
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
