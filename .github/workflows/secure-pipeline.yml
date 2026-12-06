@@ -168,7 +168,7 @@ jobs:
             TRIVY_IMAGE_SRC: docker
 
         - name: Scan frontend image
-          if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+          if: ${{ success() || failure() }}
           uses: aquasecurity/trivy-action@v0.36.0
           with:
             scan-type: 'image'
@@ -231,3 +231,5 @@ jobs:
 
             echo "SECURITY GATE: PASS"
             exit 0
+
+
