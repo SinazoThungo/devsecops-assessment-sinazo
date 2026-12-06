@@ -294,3 +294,74 @@ The proposed CI/CD implementation builds and scans both images images within the
 - The image scanner uses `trivy` and reports only on `CRITICAL` and `HIGH` findings, and if any is picked up it fails the pipeline stage. 
 - This implementation is due to time constraints. Instead of passing the image/container scanning reports through the `findings-handler` function as per the request in `Block 2`,
 - This section uses the `CRITICAL` and `HIGH` findings to decide on the success/failure of the stage.
+
+
+---
+---
+
+### 4. Infrastructure as Code Security
+
+***Chosen IaC Tool : CloudFormation***
+
+The implementation on this performs and demonstrate the following:
+
+AWS CloudFormation is used to define and provision AWS infrastructure through a declarative YAML template.
+
+The template `(infrastructure/main.yml)` defines an S3 bucket with encryption, public access restrictions, versioning and resource retention.
+
+A sensitive parameter value is managed through GitHub Actions Secrets and can be injected into the CloudFormation template at deployment using `--parameter-overrides`. This prevents hardcoding values in the repository.
+
+The template file is to be deployed in AWS, and the Authentication to AWS is handled through GitHub OIDC, eliminating the need to store long-lived AWS access credentials.
+
+
+***IaC Security Scanning***
+
+`Trivy` performs configuration scanning against the CloudFormation template using its built-in security checks to identify infrastructure misconfigurations before deployment.
+
+`HIGH` and `CRITICAL` findings fail the scanning stage. Findings are generated in JSON format and retained as pipeline artifacts for investigation and remediation.
+
+
+***Policy Validation***
+
+CloudFormation Guard evaluates the CloudFormation template against custom policies defined in `scripts/security-automation/cloudformation.guard`.
+
+
+The defined policies cover the following security and compliance requirements:
+
+
+| Policy ID | Policy | Validation Requirement |
+|---|---|---|
+| POL-001 | S3 Encryption | Requires encryption using `AES256` or `aws:kms`. |
+| POL-002 | S3 Public Access | Requires all four public access restrictions to be enabled. |
+| POL-003 | S3 Versioning | Requires bucket versioning to be enabled. |
+| POL-004 | Sensitive Parameter Protection | Requires `NoEcho: true`, no default value and a minimum length constraint of 16 characters or greater. |
+| POL-005 | Secret Reference | Requires Secrets Manager resources to reference `ApplicationSecretValue` instead of hardcoding secret values. |
+
+
+***Secrets Management***
+
+- AWS Authentication is via OIDC
+
+- The CloudFormation template has a parameter that can be read in and passed in furing deployment from the GitHub Actions Secrets
+
+
+***Policy Validation Examples***
+
+The existing CFN-GUARD policies produced this output:
+
+```json
+{
+  "name": "/home/runner/work/devsecops-assessment-sinazo/devsecops-assessment-sinazo/infrastructure/cloudformation.yml",
+  "metadata": {},
+  "status": "PASS",
+  "not_compliant": [],
+  "not_applicable": [],
+  "compliant": [
+    "s3_encryption",
+    "s3_public_access",
+    "s3_versioning",
+    "secret_parameter_protection",
+    "secret_reference"
+  ]
+}
+```

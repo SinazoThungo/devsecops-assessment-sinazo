@@ -332,3 +332,15 @@ jobs:
 
       - name: Verify AWS authentication
         run: aws sts get-caller-identity
+
+      # Deployment
+      - name: Deploy CloudFormation stack
+        env:
+          APPLICATION_SECRET: ${{ secrets.APPLICATION_SECRET }}
+        run: |
+          aws cloudformation deploy \
+            --template-file infrastructure/cloudformation.yml \
+            --stack-name devsecops-poc \
+            --parameter-overrides \
+              "ApplicationSecretValue=$APPLICATION_SECRET" \
+            --no-fail-on-empty-changeset
