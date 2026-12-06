@@ -134,7 +134,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  container-scan:
+  image-build-and-scan:
       name: Container Vulnerability Scan
       runs-on: ubuntu-latest
 
@@ -161,7 +161,8 @@ jobs:
             scanners: 'vuln'
             format: 'json'
             output: 'reports/backend-image.json'
-            exit-code: '0'
+            severity: 'HIGH,CRITICAL'
+            exit-code: '1'
             ignore-unfixed: false
           env:
             TRIVY_IMAGE_SRC: docker
@@ -174,7 +175,8 @@ jobs:
             scanners: 'vuln'
             format: 'json'
             output: 'reports/frontend-image.json'
-            exit-code: '0'
+            severity: 'HIGH,CRITICAL'
+            exit-code: '1'
             ignore-unfixed: false
           env:
             TRIVY_IMAGE_SRC: docker
@@ -200,6 +202,7 @@ jobs:
         - secrets-scan
         - sast-scan
         - sca-scan
+        - image-build-and-scan
 
       if: always()
 
@@ -209,14 +212,18 @@ jobs:
             SECRETS_RESULT: ${{ needs.secrets-scan.result }}
             SAST_RESULT: ${{ needs.sast-scan.result }}
             SCA_RESULT: ${{ needs.sca-scan.result }}
+            IMAGE_RESULTS: ${{needs.image-build-and-scan.result}}
           run: |
             echo "Secrets Scan: $SECRETS_RESULT"
             echo "SAST Scan: $SAST_RESULT"
             echo "SCA Scan: $SCA_RESULT"
+            echo "IMAGE_RESULTS"
 
             if [ "$SECRETS_RESULT" != "success" ] || \
               [ "$SAST_RESULT" != "success" ] || \
-              [ "$SCA_RESULT" != "success" ]; then
+              [ "$SCA_RESULT" != "success" ] || \
+              [ "$CONTAINER_RESULT" != "success" ]; then
+
               echo "SECURITY GATE: FAIL"
               exit 1
             fi
