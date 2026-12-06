@@ -153,9 +153,9 @@ container-scan:
             -f infrastructure/docker-compose.yml \
             build
 
-            
+
 # Security Gate
-  security-gate:
+    security-gate:
       name: Security Gate
       runs-on: ubuntu-latest
 
