@@ -1,0 +1,49 @@
+# Select resources by type
+
+let s3_buckets = Resources.*[
+    Type == "AWS::S3::Bucket"
+]
+
+let secrets = Resources.*[
+    Type == "AWS::SecretsManager::Secret"
+]
+
+# POL-001: Enforce S3 encryption
+
+rule s3_encryption when %s3_buckets !empty {
+    %s3_buckets.Properties.BucketEncryption exists
+    %s3_buckets.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.SSEAlgorithm IN ["AES256", "aws:kms"]
+}
+
+# POL-002: Prevent public S3 access
+
+rule s3_public_access when %s3_buckets !empty {
+    %s3_buckets.Properties.PublicAccessBlockConfiguration {
+        BlockPublicAcls == true
+        BlockPublicPolicy == true
+        IgnorePublicAcls == true
+        RestrictPublicBuckets == true
+    }
+}
+
+# POL-003: Enforce S3 versioning
+
+rule s3_versioning when %s3_buckets !empty {
+    %s3_buckets.Properties.VersioningConfiguration.Status == "Enabled"
+}
+
+# POL-004: Protect sensitive parameters
+
+rule secret_parameter_protection {
+    Parameters.ApplicationSecretValue {
+        NoEcho == true
+        Default !exists
+        MinLength >= 16
+    }
+}
+
+# POL-005: Prevent hardcoded secret values
+
+rule secret_reference when %secrets !empty {
+    %secrets.Properties.SecretString.Ref == "ApplicationSecretValue"
+}
