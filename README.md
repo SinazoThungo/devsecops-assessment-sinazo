@@ -1,6 +1,6 @@
 ## DevSecOps Principles
 
-### Test Cases for Security Automation:
+### 1. Test Cases for Block 1: Security Automation:
 
 1. Secret Scanning
 
@@ -172,3 +172,76 @@ Report: assess/reports/secrets.json
 
 ```
 
+---
+---
+### 2. Pipeline Security
+
+The pipeline integrates automated security scanning to identify vulnerabilities early in the software development lifecycle, following the **shift-left security** principle. Three security controls are implemented using open-source tools.
+
+
+Implemented Security Scanners
+
+| Security control | Tool | Implementation |
+|---|---|---|
+| Secrets detection | Gitleaks | Scans available Git history for exposed credentials, passwords, API keys and tokens. Supports custom detection rules, confidence scoring, approved exceptions and remediation recommendations. The engine uses built-in capablities of `gitleaks` and employs the `.gitleaks.toml` file to include the detection of passwords with low entropy. The passwords in the test files went undetected hence the decision to add their rule in the `.toml` file.|
+| Static Application Security Testing (SAST) | Semgrep CE | Analyzes application source code using the `p/security-audit` ruleset to identify insecure coding practices and potential vulnerabilities, including injection and insecure cryptography. |
+| Software Composition Analysis (SCA) | Trivy | Scans supported application dependencies for known vulnerabilities, including direct and transitive dependencies where resolvable. Reports CVEs, severity levels and available fixes. |
+
+
+#### A. Supporting security mechanisms
+
+- **Automated execution:** Security scans are triggered on Git pushes and pull requests.
+- **Parallel scanning:** Independent scanning jobs provide security feedback within a single pipeline execution to reduce time needed for the run.
+- **Security reporting:** JSON reports are retained as GitHub Actions artifacts for investigation and remediation.
+- **Severity-based enforcement:** The shared Python script `scripts/security-automation/findings-handler.py` aggregates SAST and SCA findings by severity and applies security thresholds.
+- **Fail-closed enforcement:** Scanner execution and report evaluation failures block the security gate.
+- **Least privilege:** The pipeline uses read-only repository permissions and disables persistent checkout credentials.
+
+
+#### B. Security quality gates
+
+Security quality gates enforce predefined security requirements before code is approved for further progression through the CI/CD pipeline. Below are defined security thresholds:
+
+| Finding classification | Action | Pipeline behaviour |
+|---|---|---|
+| Unresolved secret | FAIL | Block |
+| Critical severity | FAIL | Block |
+| High severity | FAIL | Block |
+| Medium severity | WARN | Continue |
+| Low severity | WARN | Continue |
+| Unknown severity | WARN | Continue and investigate |
+| No findings | PASS | Continue |
+| Scanner or evaluation error | ERROR | Block |
+
+
+Semgrep's `ERROR`, `WARNING` and `INFO` finding severity labels are mapped to HIGH, MEDIUM and LOW respectively for policy enforcement. These are internal policy mappings, not equivalent CVSS ratings. A scanner execution error is distinct from a finding with an `ERROR` severity label.
+
+### Quality gate execution flow
+
+```mermaid
+flowchart TD
+    A[Git push or pull request] --> B[Gitleaks]
+    A --> C[Semgrep]
+    A --> D[Trivy]
+    B --> E[Secrets policy evaluation]
+    C --> F[Python severity evaluator]
+    D --> F
+    E --> G[Consolidated Security Gate]
+    F --> G
+    G -->|All required jobs successful| H[PASS: eligible to proceed]
+    G -->|Any required job unsuccessful| I[FAIL: block progression]
+```
+
+The individual scanners generate JSON reports. Gitleaks blocks any unresolved secret, while the shared Python evaluator `findings-handler.py` counts SAST and SCA findings (totals for each severity) to decide on the output for each scan.
+
+for the Security gate to decide on the overall pipeline performance.
+
+| Logical security status | Exit code | GitHub Actions job result |
+|---|---:|---|
+| PASS | 0 | `success` |
+| WARN | 0 | `success` with warning annotations |
+| FAIL | 1 | `failure` |
+| ERROR | 2 | `failure` |
+
+
+The consolidated security gate evaluates the result for each required scanning job. It passes only when all required jobs return `success`; failed, skipped or cancelled required jobs are not accepted. The gate receives job statuses, not individual severity counts.
