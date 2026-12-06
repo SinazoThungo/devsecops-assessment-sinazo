@@ -217,7 +217,7 @@ jobs:
             echo "Secrets Scan: $SECRETS_RESULT"
             echo "SAST Scan: $SAST_RESULT"
             echo "SCA Scan: $SCA_RESULT"
-            echo "IMAGE_RESULTS"
+            echo "Image Scan: $IMAGE_RESULTS"
 
             if [ "$SECRETS_RESULT" != "success" ] || \
               [ "$SAST_RESULT" != "success" ] || \
