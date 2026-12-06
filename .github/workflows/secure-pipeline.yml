@@ -275,7 +275,7 @@ jobs:
           if-no-files-found: error
 
 # IaC (CFN) Scanning
-    iac-scan:
+  iac-scan:
     name: IaC Security Scan
     runs-on: ubuntu-latest
 
