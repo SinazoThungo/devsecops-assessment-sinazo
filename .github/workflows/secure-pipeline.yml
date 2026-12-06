@@ -333,6 +333,11 @@ jobs:
       - name: Verify AWS authentication
         run: aws sts get-caller-identity
 
+       - name: Checkout repository
+          uses: actions/checkout@v7.0.1
+          with:
+            persist-credentials: false
+
       # Deployment
       - name: Deploy CloudFormation stack
         env:
