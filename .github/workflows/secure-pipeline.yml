@@ -222,7 +222,7 @@ jobs:
             if [ "$SECRETS_RESULT" != "success" ] || \
               [ "$SAST_RESULT" != "success" ] || \
               [ "$SCA_RESULT" != "success" ] || \
-              [ "$CONTAINER_RESULT" != "success" ]; then
+              [ "$IMAGE_RESULTS" != "success" ]; then
 
               echo "SECURITY GATE: FAIL"
               exit 1
