@@ -134,28 +134,28 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-container-scan:
-    name: Container Vulnerability Scan
-    runs-on: ubuntu-latest
+  container-scan:
+      name: Container Vulnerability Scan
+      runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v6
+          with:
+            persist-credentials: false
 
-      - name: Create reports directory
-        run: mkdir -p reports
+        - name: Create reports directory
+          run: mkdir -p reports
 
-      - name: Build container images
-        run: |
-          docker compose \
-            -f infrastructure/docker-compose.yml \
-            build
+        - name: Build container images
+          run: |
+            docker compose \
+              -f infrastructure/docker-compose.yml \
+              build
 
-
+            
 # Security Gate
-    security-gate:
+  security-gate:
       name: Security Gate
       runs-on: ubuntu-latest
 
