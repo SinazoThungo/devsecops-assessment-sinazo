@@ -1,0 +1,351 @@
+name: DevSecOps Security Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+# 1.Secrets Detection
+  secrets-scan:
+    name: Secrets Detection - Gitleaks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          curl -fsSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+
+          gitleaks version
+
+      - name: Run historical secrets scan
+        run: python3 scripts/security-automation/gitleak-scan.py
+
+      - name: Upload secrets report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secrets-report
+          path: reports/secrets.json
+          retention-days: 7
+
+
+# 2. SAST Scanning using semgrep
+  sast-scan:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+
+    container:
+      image: semgrep/semgrep:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run Semgrep SAST scan
+        run: |
+          semgrep scan \
+            --config=p/security-audit \
+            --metrics=off \
+            --strict \
+            --json \
+            --output=reports/sast.json \
+            .
+
+      - name: Evaluate SAST findings
+        run: python3 scripts/security-automation/findings-handler.py --scanner semgrep
+
+      - name: Upload SAST report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-report
+          path: reports/sast.json
+          retention-days: 7
+          if-no-files-found: error
+
+
+#3. SCA Scan
+  sca-scan:
+    name: SCA - Trivy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run Trivy dependency scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln'
+          vuln-type: 'library'
+          format: 'json'
+          output: 'reports/dependencies.json'
+          ignore-unfixed: false
+          severity: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
+          exit-code: '0'
+          cache: true
+        env:
+          TRIVY_LIST_ALL_PKGS: 'true'
+
+      - name: Evaluate SCA findings
+        run: python3 scripts/security-automation/findings-handler.py --scanner trivy
+
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-report
+          path: reports/dependencies.json
+          retention-days: 7
+          if-no-files-found: error
+
+  image-build-and-scan:
+      name: Container Vulnerability Scan
+      runs-on: ubuntu-latest
+
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v6
+          with:
+            persist-credentials: false
+
+        - name: Create reports directory
+          run: mkdir -p reports
+
+        - name: Build container images
+          run: |
+            docker compose \
+              -f infrastructure/docker-compose.yml \
+              build
+
+        - name: Scan backend image
+          uses: aquasecurity/trivy-action@v0.36.0
+          with:
+            scan-type: 'image'
+            image-ref: 'country-backend:1.0.0'
+            scanners: 'vuln'
+            format: 'json'
+            output: 'reports/backend-image.json'
+            severity: 'HIGH,CRITICAL'
+            exit-code: '1'
+            ignore-unfixed: false
+          env:
+            TRIVY_IMAGE_SRC: docker
+
+        - name: Scan frontend image
+          if: ${{ success() || failure() }}
+          uses: aquasecurity/trivy-action@v0.36.0
+          with:
+            scan-type: 'image'
+            image-ref: 'country-frontend:1.0.0'
+            scanners: 'vuln'
+            format: 'json'
+            output: 'reports/frontend-image.json'
+            severity: 'HIGH,CRITICAL'
+            exit-code: '1'
+            ignore-unfixed: false
+          env:
+            TRIVY_IMAGE_SRC: docker
+
+        - name: Upload container scan reports
+          if: always()
+          uses: actions/upload-artifact@v4
+          with:
+            name: container-scan-reports
+            path: |
+              reports/backend-image.json
+              reports/frontend-image.json
+            retention-days: 7
+            if-no-files-found: error
+
+            
+# Security Gate
+  security-gate:
+      name: Security Gate
+      runs-on: ubuntu-latest
+
+      needs:
+        - secrets-scan
+        - sast-scan
+        - sca-scan
+        - image-build-and-scan
+
+      if: always()
+
+      steps:
+        - name: Evaluate security results
+          env:
+            SECRETS_RESULT: ${{ needs.secrets-scan.result }}
+            SAST_RESULT: ${{ needs.sast-scan.result }}
+            SCA_RESULT: ${{ needs.sca-scan.result }}
+            IMAGE_RESULTS: ${{needs.image-build-and-scan.result}}
+          run: |
+            echo "Secrets Scan: $SECRETS_RESULT"
+            echo "SAST Scan: $SAST_RESULT"
+            echo "SCA Scan: $SCA_RESULT"
+            echo "Image Scan: $IMAGE_RESULTS"
+
+            if [ "$SECRETS_RESULT" != "success" ] || \
+              [ "$SAST_RESULT" != "success" ] || \
+              [ "$SCA_RESULT" != "success" ] || \
+              [ "$IMAGE_RESULTS" != "success" ]; then
+
+              echo "SECURITY GATE: FAIL"
+              exit 1
+            fi
+
+            echo "SECURITY GATE: PASS"
+            exit 0
+
+
+#--------------------------------
+# IaC Security
+##--------------------------------
+
+# CFN Policy Validation
+  policy-validation:
+    name: CloudFormation Policy Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install CloudFormation Guard
+        run: |
+          cargo install cfn-guard --version 3.1.2 --locked
+          cfn-guard --version
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Validate CloudFormation policies
+        run: |
+          cfn-guard validate \
+            --data infrastructure/cloudformation.yml \
+            --rules scripts/security-automation/cloudformation.guard \
+            --output-format json \
+            --show-summary none \
+            > reports/policy-validation.json
+
+      - name: Upload policy validation report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: policy-validation-report
+          path: reports/policy-validation.json
+          retention-days: 7
+          if-no-files-found: error
+
+# IaC (CFN) Scanning
+  iac-scan:
+    name: IaC Security Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Scan CloudFormation template
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.77.0'
+          scan-type: 'config'
+          scan-ref: 'infrastructure/cloudformation.yml'
+          format: 'json'
+          output: 'reports/iac-scan.json'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
+
+      - name: Upload IaC scan report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: iac-scan-report
+          path: reports/iac-scan.json
+          retention-days: 7
+          if-no-files-found: error
+
+  
+  # OIDC Auth - For deployment 
+  authenticate:
+    name: Authenticate to AWS
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: GitHubActionsOIDCTest
+          role-duration-seconds: 900
+
+      - name: Verify AWS authentication
+        run: aws sts get-caller-identity
+
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Deployment
+      - name: Deploy CloudFormation stack
+        env:
+          APPLICATION_SECRET: ${{ secrets.APPLICATION_SECRET }}
+        run: |
+          aws cloudformation deploy \
+            --template-file infrastructure/cloudformation.yml \
+            --stack-name devsecops-poc \
+            --parameter-overrides \
+              "ApplicationSecretValue=$APPLICATION_SECRET" \
+            --no-fail-on-empty-changeset
